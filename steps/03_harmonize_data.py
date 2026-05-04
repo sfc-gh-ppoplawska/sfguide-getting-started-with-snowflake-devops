@@ -126,9 +126,10 @@ pipeline = [
         """,
     ),
     # Weather Source provides a weather forecast for the upcoming two weeks.
-    # As the free versions of the data sets we use do not cover the entire globe,
-    # we limit our pipeline to zip codes inside the US and compute the average
-    # temperature, humidity, precipitation probability and cloud coverage.
+    # The dataset uses lat/long instead of postal codes, so we reverse-geocode
+    # to ZIP codes using the U_S__ZIP_CODE_METADATA_WITH_GEOMETRY geometry boundaries.
+    # We filter to US points only since the ZIP geometry dataset is US-scoped and
+    # the downstream pipeline (major_us_cities, zip_codes_in_city) is US-focused.
     View(
         name="weather_forecast",
         columns=[
@@ -140,14 +141,19 @@ pipeline = [
         ],
         query="""
         select 
-            postal_code, 
-            avg(avg_temperature_air_2m_f) avg_temperature_air_f, 
-            avg(avg_humidity_relative_2m_pct) avg_relative_humidity_pct, 
-            avg(avg_cloud_cover_tot_pct) avg_cloud_cover_pct, 
-            avg(probability_of_precipitation_pct) precipitation_probability_pct
-        from global_weather__climate_data_for_bi.standard_tile.forecast_day
-        where country = 'US'
-        group by postal_code
+            z.zip_code as postal_code,
+            avg(w.avg_temperature_air_2m_f) avg_temperature_air_f, 
+            avg(w.avg_humidity_relative_2m_pct) avg_relative_humidity_pct, 
+            avg(w.avg_cloud_cover_tot_pct) avg_cloud_cover_pct, 
+            avg(w.probability_of_precipitation_pct) precipitation_probability_pct
+        from global_weather__climate_data_by_pelmorex_weather_source.pws_bi_sample.point_forecast_day w
+        join u_s__zip_code_metadata_with_geometry.public.zip_code_geometry_share z
+            on st_within(
+                st_geomfromwkt('POINT(' || w.longitude_deg || ' ' || w.latitude_deg || ')'),
+                z.geometry
+            )
+        where w.country_code = 'US'
+        group by z.zip_code
         """,
     ),
     # We use the data provided by Snowflake Public Data to limit our pipeline to US cities with atleast
