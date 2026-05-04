@@ -30,6 +30,7 @@ CREATE OR ALTER DATABASE QUICKSTART_PROD;
 CREATE OR REPLACE NOTIFICATION INTEGRATION email_integration
   TYPE=EMAIL
   ENABLED=TRUE;
+-- Need to activate the email to receive notifications: https://docs.snowflake.com/en/user-guide/notifications/email-notifications#label-email-notification-verify-address
 
 
 -- Database level objects
